@@ -20,16 +20,23 @@
     @Service
     @Slf4j
     @RequiredArgsConstructor
+
+
+    // service is for implementing the business logic of the application. It acts as an intermediary between the controller and the repository layers, handling data processing, validation, and other operations before interacting with the database or returning responses to the controller.
+    // here we establish the methods from controller to service layer for user registration, login, profile retrieval, and fund management. Each method corresponds to a specific operation and uses the UserRepository to perform database interactions, as well as other components like PasswordEncoder and KafkaTemplate for additional functionality.
     public class UserService {
 
-        private final UserRepository userRepository;
+
+        private final UserRepository userRepository;// private final UserRepository userRepository; is used to inject the UserRepository dependency into the UserService class. This allows the service to interact with the database through the repository layer, enabling it to perform CRUD operations and other data-related tasks on the User entity.
         private final PasswordEncoder passwordEncoder;
         private final KafkaTemplate<String, Object> kafkaTemplate;
 
 
-        private static final String USER_REGISTERED_TOPIC = "user.registered";
+        private static final String USER_REGISTERED_TOPIC = "user.registered";// private static final String USER_REGISTERED_TOPIC = "user.registered"; is a constant that defines the name of the Kafka topic to which user registration events will be published. This topic is used for event-driven communication between services, allowing other services to listen for and react to user registration events.
 
-        public AuthResponse register(RegisterRequest request) {
+
+            // Register a new user
+        public AuthResponse register(RegisterRequest request) {// public AuthResponse register(RegisterRequest request) { is a method that handles the user registration process. It takes a RegisterRequest object as input, which contains the necessary information for creating a new user (e.g., email, password, first name, last name, and initial deposit). The method performs validation, saves the new user to the database, publishes a user registration event to Kafka, and returns an AuthResponse containing authentication tokens and user details.
 
             log.info("registering user: {}", request.getEmail());
 
@@ -53,14 +60,14 @@
             log.info("User registered: {}", savedUser.getId());
 
             // Publish user.registered event
-            Map<String, Object> userRegisteredEvent = new HashMap<>();
+            Map<String, Object> userRegisteredEvent = new HashMap<>();// Map<String, Object> userRegisteredEvent = new HashMap<>(); is used to create a new HashMap that will hold the details of the registered user. This map will be populated with key-value pairs representing the user's attributes (e.g., userId, email, firstName, lastName, walletBalance) and will be sent as the payload of the user registration event published to the Kafka topic.
             userRegisteredEvent.put("userId", savedUser.getId());
             userRegisteredEvent.put("email", savedUser.getEmail());
             userRegisteredEvent.put("firstName", savedUser.getFirstName());
             userRegisteredEvent.put("lastName", savedUser.getLastName());
             userRegisteredEvent.put("walletBalance", savedUser.getWalletBalance());
 
-            kafkaTemplate.send(USER_REGISTERED_TOPIC, savedUser.getId(), userRegisteredEvent);
+            kafkaTemplate.send(USER_REGISTERED_TOPIC, savedUser.getId(), userRegisteredEvent);// kafkaTemplate.send(USER_REGISTERED_TOPIC, savedUser.getId(), userRegisteredEvent); is used to publish the user registration event to the Kafka topic defined by USER_REGISTERED_TOPIC. The method takes three parameters: the topic name, the key (user ID), and the value (the userRegisteredEvent map). This allows other services to listen for and react to user registration events in an event-driven architecture.
 
             String token = generateAccessToken(savedUser.getId(), savedUser.getEmail());
 

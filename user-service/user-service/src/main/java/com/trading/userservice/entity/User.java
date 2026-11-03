@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-
+// entity is for representing the data model of the application. It defines the structure of the User entity, which corresponds to a table in the database. The entity class contains fields that represent the attributes of a user, along with annotations that specify how these fields should be mapped to the database columns.
 public class User {
 
     @Id
