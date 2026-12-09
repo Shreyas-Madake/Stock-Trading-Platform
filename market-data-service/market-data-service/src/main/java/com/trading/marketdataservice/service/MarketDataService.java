@@ -26,11 +26,11 @@ public class MarketDataService {
 // this service is for to implement the business logic of the application. It acts as an intermediary between the controller and the repository layers, handling data processing, validation, and other operations before interacting with the database or returning responses to the controller.
     private final StockRepository stockRepository;
     private final Random random= new Random();
-    private final RedisTemplate<String, Object> redisTemplate;
+    private final RedisTemplate<String, Object> redisTemplate; // this is used to interact with Redis, a key-value store that can be used for caching and fast data retrieval. In this service, the RedisTemplate is used to cache stock price data, allowing for quick access to the latest stock prices without having to query the database repeatedly.
 
-    private static final String PRICE_KEY_PREFIX = "stock:price";
+    private static final String PRICE_KEY_PREFIX = "stock:price";// this is a constant that defines the prefix for the Redis keys used to store stock price data. By using a consistent prefix, it becomes easier to manage and retrieve stock price data from Redis, as all related keys will share the same prefix.
 
-    private final SimpMessagingTemplate messagingTemplate;
+    private final SimpMessagingTemplate messagingTemplate;// this is used to send messages to WebSocket clients. In this service, the SimpMessagingTemplate is used to broadcast updated stock price data to all connected clients in real-time, allowing them to receive the latest stock prices without having to refresh their pages or make additional requests.
 
     /**
      * ConcurrentHashMap - for thread Safety
