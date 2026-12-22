@@ -7,6 +7,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -29,9 +31,9 @@ public class MarketDataService {
     private final RedisTemplate<String, Object> redisTemplate; // this is used to interact with Redis, a key-value store that can be used for caching and fast data retrieval. In this service, the RedisTemplate is used to cache stock price data, allowing for quick access to the latest stock prices without having to query the database repeatedly.
 
     private static final String PRICE_KEY_PREFIX = "stock:price";// this is a constant that defines the prefix for the Redis keys used to store stock price data. By using a consistent prefix, it becomes easier to manage and retrieve stock price data from Redis, as all related keys will share the same prefix.
-
+    private final KafkaTemplate<String,Object> kafkaTemplate; // this is used to send messages to Kafka topics. In this service, the KafkaTemplate is used to publish updated stock price data to a Kafka topic, allowing other services or applications to consume the data and react to changes in stock prices in real-time.
     private final SimpMessagingTemplate messagingTemplate;// this is used to send messages to WebSocket clients. In this service, the SimpMessagingTemplate is used to broadcast updated stock price data to all connected clients in real-time, allowing them to receive the latest stock prices without having to refresh their pages or make additional requests.
-
+    private static final String PRICE_UPDATED_TOPIC="stock.price.updated";// this is a constant that defines the topic name for broadcasting stock price updates via WebSocket. Clients can subscribe to this topic to receive real-time updates whenever stock prices change.
     /**
      * ConcurrentHashMap - for thread Safety
      */
@@ -136,6 +138,19 @@ public class MarketDataService {
             // 2. Broadcast via WebSocket -> all clients
             messagingTemplate.convertAndSend(
                     "/topic/prices/" + symbol, currentPrice);
+
+            // Publish to Kafka
+            Map<String, Object> priceUpdatedEvent = new HashMap<>();
+            priceUpdatedEvent.put("symbol", symbol);
+            priceUpdatedEvent.put("price", newPrice);
+            priceUpdatedEvent.put("timestamp",
+                    LocalDateTime.now().toString());
+
+            kafkaTemplate.send(PRICE_UPDATED_TOPIC, symbol, priceUpdatedEvent);
+
         });
+
+        log.debug("Prices updated for {} stocks",
+                stockPrices.size());
     }
 }
