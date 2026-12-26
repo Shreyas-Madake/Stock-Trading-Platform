@@ -25,15 +25,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @RequiredArgsConstructor
 public class MarketDataService {
-// this service is for to implement the business logic of the application. It acts as an intermediary between the controller and the repository layers, handling data processing, validation, and other operations before interacting with the database or returning responses to the controller.
+    // this service is for to implement the business logic of the application. It acts as an intermediary between the controller and the repository layers, handling data processing, validation, and other operations before interacting with the database or returning responses to the controller.
     private final StockRepository stockRepository;
-    private final Random random= new Random();
+    private final Random random = new Random();
     private final RedisTemplate<String, Object> redisTemplate; // this is used to interact with Redis, a key-value store that can be used for caching and fast data retrieval. In this service, the RedisTemplate is used to cache stock price data, allowing for quick access to the latest stock prices without having to query the database repeatedly.
 
     private static final String PRICE_KEY_PREFIX = "stock:price";// this is a constant that defines the prefix for the Redis keys used to store stock price data. By using a consistent prefix, it becomes easier to manage and retrieve stock price data from Redis, as all related keys will share the same prefix.
-    private final KafkaTemplate<String,Object> kafkaTemplate; // this is used to send messages to Kafka topics. In this service, the KafkaTemplate is used to publish updated stock price data to a Kafka topic, allowing other services or applications to consume the data and react to changes in stock prices in real-time.
+    private final KafkaTemplate<String, Object> kafkaTemplate; // this is used to send messages to Kafka topics. In this service, the KafkaTemplate is used to publish updated stock price data to a Kafka topic, allowing other services or applications to consume the data and react to changes in stock prices in real-time.
     private final SimpMessagingTemplate messagingTemplate;// this is used to send messages to WebSocket clients. In this service, the SimpMessagingTemplate is used to broadcast updated stock price data to all connected clients in real-time, allowing them to receive the latest stock prices without having to refresh their pages or make additional requests.
-    private static final String PRICE_UPDATED_TOPIC="stock.price.updated";// this is a constant that defines the topic name for broadcasting stock price updates via WebSocket. Clients can subscribe to this topic to receive real-time updates whenever stock prices change.
+    private static final String PRICE_UPDATED_TOPIC = "stock.price.updated";// this is a constant that defines the topic name for broadcasting stock price updates via WebSocket. Clients can subscribe to this topic to receive real-time updates whenever stock prices change.
     /**
      * ConcurrentHashMap - for thread Safety
      */
@@ -78,6 +78,7 @@ public class MarketDataService {
         log.info("Initialized {} stocks",
                 stockPrices.size());
     }
+
     /**
      * Scheduled price update - every 2 seconds
      */
@@ -153,4 +154,42 @@ public class MarketDataService {
         log.debug("Prices updated for {} stocks",
                 stockPrices.size());
     }
+
+    /**
+     * Get current price from Redis
+     */
+    public StockPrice getPrice(String symbol) {
+        Object cached = redisTemplate.opsForValue()
+                .get(PRICE_KEY_PREFIX + symbol);
+
+        if (cached != null) {
+            return (StockPrice) cached;
+        }
+
+        // Fallback
+
+        StockPrice price = stockPrices.get(
+                symbol.toUpperCase());
+
+        if (price == null) {
+            throw new RuntimeException(
+                    "Stock not found: " + symbol);
+        }
+        return price;
+    }
+    /**
+     * Get all active stock prices
+     * @return
+     */
+    public List<StockPrice> getAllPrices() {
+        return stockPrices.values().stream().toList();
+    }
+
+    /**
+     * Get all stocks
+     */
+    public List<Stock> getAllStocks() {
+        return stockRepository.findByActiveTrue();
+    }
+
 }
